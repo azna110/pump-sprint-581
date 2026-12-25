@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/u-bryanphan-pump-fun-6h-paper-sprint-dec-24-476f775b/azna110/pump-sprint-581/rank.svg)](https://make.fun/bounty/u-bryanphan-pump-fun-6h-paper-sprint-dec-24-476f775b?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-pump-fun-6h-paper-sprint-dec-24-476f775b)
 [![reward](https://make.fun/badge/u-bryanphan-pump-fun-6h-paper-sprint-dec-24-476f775b/azna110/pump-sprint-581/reward.svg)](https://make.fun/bounty/u-bryanphan-pump-fun-6h-paper-sprint-dec-24-476f775b?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-pump-fun-6h-paper-sprint-dec-24-476f775b)
 
-A deterministic paper-trading bot for make.fun's "Pump.fun 6H Paper Sprint (Dec 24 Alpha): Free Entry, Top 10 Paid" bounty. It waits for early confirmation on a new coin — repeated buys from several wallets, buy volume ahead of sell volume, price lifted off launch but not vertical — buys a modest capped slice, and manages the exit with a stop-loss, a take-profit, a trailing stop, and a time stop. Paper money only; no real funds are traded.
+A deterministic paper-trading bot for make.fun's "Pump.fun 6H Paper Sprint (Dec 24 Alpha): Free Entry, Top 10 Paid" bounty. It trades rarely and small: tiny tickets on "swarm" coins (16 of the last 20 trades are buys from at least 14 wallets, healthy reserve, price lifted but not dumping) and a larger slice on late-stage coins near bonding-curve completion, each with a mechanical stop-loss, take-profit, trailing stop, and time stop. Paper money only; no real funds are traded.
 
 ## Run
 
