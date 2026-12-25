@@ -10,14 +10,17 @@
 // it gets up to 0.35 SOL, because completion itself is the exit catalyst. Every trade has a
 // mechanical exit — stop-loss, take-profit, a trailing stop on swarm trades, and a time stop —
 // each coin is bought at most once, at most five positions are open, and the bot stops opening
-// new trades after 40 buys so a bad window cannot turn into a fee bonfire. Slippage limits are
+// new trades after 60 buys so a bad window cannot turn into a fee bonfire. A pacing rule adds
+// tiny 0.012 SOL tickets on young, not-yet-dumping coins if buys are running below about one
+// per twelve minutes, so the 20-coin round-trip guardrail is met even in a quiet six hours. Slippage limits are
 // set so a fill that latency has already ruined is rejected for free instead of chased.
 // Nothing reads a clock or a random source; the same event stream always gives the same orders.
 
 import { LAMPORTS_PER_SOL, runBot, type OrderInput } from './vendor/makefun-bot.ts';
 
 const SOL = Number(LAMPORTS_PER_SOL);
-const MAX_BUYS = 40;
+const MAX_BUYS = 60;
+const FILLER_STAKE = 12_000_000n; // 0.012 SOL pacing tickets (see below)
 const SWARM_STAKE = 30_000_000n; // 0.03 SOL
 const LATE_STAKE = 350_000_000n; // 0.35 SOL
 const MIN_STAKE = 12_000_000n; // 0.012 SOL, just over the 0.01 SOL round-trip guardrail
@@ -48,6 +51,7 @@ const watch = new Map<string, CoinWatch>();
 const open = new Map<string, OpenTrade>();
 const buyPending = new Set<string>();
 let buysSent = 0;
+let firstSlot = -1;
 
 function curvePrice(virtualQuote: bigint, virtualToken: bigint): number {
   if (virtualToken === 0n) return 0;
@@ -64,15 +68,17 @@ await runBot({
         buyPending.delete(fill.mint);
         if (fill.status === 'filled' && BigInt(fill.token_amount) > 0n) {
           const entryPrice = Number(BigInt(fill.quote_lamports)) / Number(BigInt(fill.token_amount));
-          const late = BigInt(fill.quote_lamports) > SWARM_STAKE;
+          const paid = BigInt(fill.quote_lamports);
+          const late = paid > SWARM_STAKE;
+          const filler = paid <= FILLER_STAKE;
           open.set(fill.mint, {
             entryPrice,
             peakPrice: entryPrice,
             entrySlot: fill.slot,
-            takeProfit: late ? 1.35 : 1.6,
+            takeProfit: late ? 1.35 : filler ? 1.4 : 1.6,
             stopLoss: late ? 0.85 : 0.8,
-            maxHoldSlots: late ? 9000 : 6000,
-            trailArm: late ? 99 : 1.35,
+            maxHoldSlots: late ? 9000 : filler ? 3000 : 6000,
+            trailArm: late || filler ? 99 : 1.35,
             sellSent: false,
           });
         }
@@ -179,6 +185,30 @@ await runBot({
     };
     for (const mint of lateCandidates) tryBuy(mint, LATE_STAKE);
     for (const mint of swarmCandidates) tryBuy(mint, SWARM_STAKE);
+
+    // Pacing tickets: the guardrails need round trips on at least 20 coins, and a six-hour
+    // final window may not offer 20 swarm/late coins. So the bot keeps a minimum pace of
+    // about one tiny 0.012 SOL ticket per 1800 slots (roughly twelve minutes), up to 26,
+    // on any young coin with a little real reserve that is not already dumping. The expected
+    // cost of this insurance is a few hundredths of a SOL; missing the guardrail costs the
+    // whole ranking.
+    if (firstSlot < 0) firstSlot = batch.slot;
+    const paceTarget = Math.min(26, Math.floor((batch.slot - firstSlot) / 1800));
+    if (buysSent < paceTarget) {
+      for (const mint of touched) {
+        if (buysSent >= paceTarget) break;
+        const coin = watch.get(mint);
+        const curve = state.curves.get(mint);
+        if (!coin || !curve || curve.complete) continue;
+        if (coin.bought || open.has(mint) || buyPending.has(mint)) continue;
+        const realSol = Number(curve.real_quote_reserves) / SOL;
+        const price = curvePrice(curve.virtual_quote_reserves, curve.virtual_token_reserves);
+        if (price <= 0 || coin.firstPrice <= 0) continue;
+        if (coin.trades >= 3 && realSol >= 1.2 && realSol <= 10 && price >= coin.peakPrice * 0.85 && price <= coin.firstPrice * 3) {
+          tryBuy(mint, FILLER_STAKE);
+        }
+      }
+    }
 
     return orders;
   },
