@@ -5,9 +5,10 @@
 // trades rarely and small, in two situations where the crowd has already done the confirming:
 // (1) a "swarm" coin — at least 16 of its last 20 trades are buys from at least 14 different
 // wallets, its real reserve is a healthy 3–25 SOL, and its price has lifted 1.5–4x off launch
-// without dumping from its peak; it gets a tiny 0.03 SOL ticket. (2) a late-stage coin whose
+// without dumping from its peak; it gets a tiny 0.02 SOL ticket. (2) a late-stage coin whose
 // real reserve has reached 50–75 SOL, close to bonding-curve completion, still near its peak;
-// it gets up to 0.35 SOL, because completion itself is the exit catalyst. Every trade has a
+// it gets up to 0.12 SOL, because completion itself is the exit catalyst, but sized so one
+// late-stage dump cannot erase many small wins. Every trade has a
 // mechanical exit — stop-loss, take-profit, a trailing stop on swarm trades, and a time stop —
 // each coin is bought at most once, at most five positions are open, and the bot stops opening
 // new trades after 60 buys so a bad window cannot turn into a fee bonfire. A pacing rule adds
@@ -21,8 +22,8 @@ import { LAMPORTS_PER_SOL, runBot, type OrderInput } from './vendor/makefun-bot.
 const SOL = Number(LAMPORTS_PER_SOL);
 const MAX_BUYS = 60;
 const FILLER_STAKE = 12_000_000n; // 0.012 SOL pacing tickets (see below)
-const SWARM_STAKE = 30_000_000n; // 0.03 SOL
-const LATE_STAKE = 350_000_000n; // 0.35 SOL
+const SWARM_STAKE = 20_000_000n; // 0.02 SOL
+const LATE_STAKE = 120_000_000n; // 0.12 SOL
 const MIN_STAKE = 12_000_000n; // 0.012 SOL, just over the 0.01 SOL round-trip guardrail
 const BUY_SLIPPAGE_BPS = 800;
 const SELL_SLIPPAGE_BPS = 2000;
